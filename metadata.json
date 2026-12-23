@@ -1,0 +1,6 @@
+{
+  "name": "Folio — Bibliothèque personnelle",
+  "description": "Application web React de gestion de bibliothèque personnelle avec architecture modulaire, hooks personnalisés, navigation React Router, formulaire validé et API REST.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
