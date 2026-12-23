@@ -1,52 +1,43 @@
 import { Moon, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useLibrary } from '@/src/context/LibraryContext';
+import { useFridge } from '@/src/context/FridgeContext';
 
 export function Footer() {
-  const { theme, toggleTheme, stats } = useLibrary();
+  const { theme, toggleTheme, stats } = useFridge();
 
   return (
-    <footer className="border-t border-[#E4E0D8] dark:border-[#2A2825] mt-20">
+    <footer className="border-t border-[#E2E6E1] dark:border-[#262C28] mt-20">
       <div className="max-w-6xl mx-auto px-6 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div className="space-y-1">
-          <p className="font-serif text-lg text-[#1A1918] dark:text-[#F3F1ED]">
-            Folio
+          <p className="font-serif text-lg text-[#191C1A] dark:text-[#F1F4F0]">
+            FrigoZéro
           </p>
-          <p className="text-xs text-[#666058] dark:text-[#A8A29A] tabular-nums">
-            Bibliothèque personnelle · {stats.total} ouvrages enregistrés
+          <p className="text-xs text-[#5F6661] dark:text-[#9FA8A1] tabular-nums">
+            Anti-gaspi au quotidien · {stats.totalItems} aliments suivis
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-6 text-xs text-[#666058] dark:text-[#A8A29A]">
-          <Link
-            to="/"
-            className="hover:text-[#1A1918] dark:hover:text-[#F3F1ED] transition-colors whitespace-nowrap"
-          >
+        <div className="flex flex-wrap items-center gap-6 text-xs text-[#5F6661] dark:text-[#9FA8A1]">
+          <Link to="/" className="hover:text-[#191C1A] dark:hover:text-[#F1F4F0] whitespace-nowrap">
             Accueil
           </Link>
-          <Link
-            to="/catalogue"
-            className="hover:text-[#1A1918] dark:hover:text-[#F3F1ED] transition-colors whitespace-nowrap"
-          >
-            Catalogue
+          <Link to="/frigo" className="hover:text-[#191C1A] dark:hover:text-[#F1F4F0] whitespace-nowrap">
+            Mon frigo
           </Link>
-          <Link
-            to="/favoris"
-            className="hover:text-[#1A1918] dark:hover:text-[#F3F1ED] transition-colors whitespace-nowrap"
-          >
-            Favoris
+          <Link to="/recettes" className="hover:text-[#191C1A] dark:hover:text-[#F1F4F0] whitespace-nowrap">
+            Recettes
           </Link>
-          <Link
-            to="/ajouter"
-            className="hover:text-[#1A1918] dark:hover:text-[#F3F1ED] transition-colors whitespace-nowrap"
-          >
-            Ajouter
+          <Link to="/courses" className="hover:text-[#191C1A] dark:hover:text-[#F1F4F0] whitespace-nowrap">
+            Courses
+          </Link>
+          <Link to="/bilan" className="hover:text-[#191C1A] dark:hover:text-[#F1F4F0] whitespace-nowrap">
+            Bilan
           </Link>
 
           <button
             type="button"
             onClick={toggleTheme}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-[#E4E0D8] dark:border-[#2E2C29] text-[#1A1918] dark:text-[#F3F1ED] hover:border-[#1E3A5F] dark:hover:border-[#6B9BD2] transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-[#E2E6E1] dark:border-[#2C332E] text-[#191C1A] dark:text-[#F1F4F0] hover:border-[#1E4D3B] dark:hover:border-[#6FB596] transition-colors cursor-pointer whitespace-nowrap"
           >
             {theme === 'light' ? (
               <>

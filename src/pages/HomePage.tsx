@@ -1,60 +1,79 @@
 import { ArrowRight } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookCard } from '@/src/components/BookCard';
+import { Button } from '@/src/components/Button';
 import { EmptyState } from '@/src/components/EmptyState';
-import { useLibrary } from '@/src/context/LibraryContext';
+import { FridgeItemCard } from '@/src/components/FridgeItemCard';
+import { Modal } from '@/src/components/Modal';
+import { RecipeCard } from '@/src/components/RecipeCard';
+import { useFridge } from '@/src/context/FridgeContext';
+import { getDaysUntilExpiry, type FridgeItem } from '@/src/types/fridge';
 
-const HERO_IMAGE = '/src/assets/images/hero_reading_desk_1798056998249.jpg';
+const HERO_IMAGE = '/src/assets/images/hero_fresh_kitchen_1798060584239.jpg';
 
 export function HomePage() {
-  const { books, stats, isLoading, error, isFavorite, toggleFavorite, refreshBooks } =
-    useLibrary();
+  const {
+    items,
+    matchedRecipes,
+    stats,
+    isLoading,
+    error,
+    resolveItem,
+    deleteItem,
+    refreshState,
+  } = useFridge();
 
-  // Sélection mémorisée des 4 ouvrages mis en avant (avec couverture illustrée en priorité)
-  const featuredBooks = useMemo(() => {
-    const withCovers = books.filter((b) => Boolean(b.coverUrl));
-    const others = books.filter((b) => !b.coverUrl);
-    return [...withCovers, ...others].slice(0, 4);
-  }, [books]);
+  const [itemToDelete, setItemToDelete] = useState<FridgeItem | null>(null);
+
+  const urgentItems = useMemo(() => {
+    return [...items]
+      .sort((a, b) => getDaysUntilExpiry(a.expiryDate) - getDaysUntilExpiry(b.expiryDate))
+      .slice(0, 3);
+  }, [items]);
+
+  const topRecipes = useMemo(() => matchedRecipes.slice(0, 3), [matchedRecipes]);
+
+  const handleConfirmDelete = async () => {
+    if (!itemToDelete) return;
+    await deleteItem(itemToDelete.id);
+    setItemToDelete(null);
+  };
 
   return (
     <div className="space-y-16 md:space-y-20">
-      {/* Hero éditorial équilibré en 2 colonnes */}
+      {/* Hero ultra-clair dès les 3 premières secondes */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
         <div className="lg:col-span-6 flex flex-col justify-center py-2">
-          <p className="text-xs tracking-widest uppercase text-[#666058] dark:text-[#A8A29A] mb-4">
-            Collection personnelle
+          <p className="text-xs tracking-widest uppercase text-[#1E4D3B] dark:text-[#6FB596] font-medium mb-4">
+            Anti-gaspillage alimentaire
           </p>
-          <h1 className="font-serif text-4xl sm:text-5xl font-medium leading-[1.12] tracking-tight text-[#1A1918] dark:text-[#F3F1ED] mb-5">
-            Conservez, annotez et retrouvez vos lectures essentielles.
+          <h1 className="font-serif text-4xl sm:text-5xl font-medium leading-[1.12] tracking-tight text-[#191C1A] dark:text-[#F1F4F0] mb-5">
+            Cuisinez ce que vous avez avant de le jeter.
           </h1>
-          <p className="text-base text-[#57524A] dark:text-[#B8B2A9] leading-relaxed max-w-xl mb-8">
-            Un espace calme pour suivre votre avancée, rassembler vos coups de cœur
-            et garder une trace durable de chaque livre lu ou à découvrir.
+          <p className="text-base text-[#49504B] dark:text-[#B8C1BA] leading-relaxed max-w-xl mb-8">
+            FrigoZéro suit les dates de péremption de vos aliments, vous propose
+            des recettes faisables avec votre vrai frigo et mesure l’argent économisé.
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <Link
-              to="/catalogue"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-medium rounded-md bg-[#1E3A5F] text-white hover:bg-[#162B47] dark:bg-[#6B9BD2] dark:text-[#141413] dark:hover:bg-[#82AEE0] transition-colors whitespace-nowrap"
-            >
-              <span>Parcourir le catalogue</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            <Link to="/frigo">
+              <Button variant="primary" size="lg">
+                <span>Ouvrir mon frigo</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Button>
             </Link>
-            <Link
-              to="/ajouter"
-              className="inline-flex items-center justify-center px-5 py-3 text-sm font-medium rounded-md border border-[#D4CEC4] text-[#1A1918] hover:border-[#1E3A5F] hover:text-[#1E3A5F] dark:border-[#3A3733] dark:text-[#F3F1ED] dark:hover:border-[#6B9BD2] dark:hover:text-[#6B9BD2] transition-colors whitespace-nowrap"
-            >
-              Ajouter un ouvrage
+            <Link to="/recettes">
+              <Button variant="secondary" size="lg">
+                Voir les recettes proposées
+              </Button>
             </Link>
           </div>
         </div>
 
         <div className="lg:col-span-6">
-          <div className="w-full h-full min-h-[280px] sm:min-h-[340px] lg:min-h-0 overflow-hidden rounded-sm border border-[#E4E0D8] dark:border-[#2A2825] bg-[#EBE8E1] dark:bg-[#1D1C1A]">
+          <div className="w-full h-full min-h-[280px] sm:min-h-[340px] lg:min-h-0 overflow-hidden rounded-sm border border-[#E2E6E1] dark:border-[#262C28] bg-[#EAECE9] dark:bg-[#1C211E]">
             <img
               src={HERO_IMAGE}
-              alt="Table de lecture lumineuse avec deux livres reliés en lin"
+              alt="Légumes frais et bocaux en verre sur un plan de travail lumineux"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
             />
@@ -62,120 +81,186 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Bandeau de statistiques pleine largeur sous le hero */}
+      {/* Explication en 3 étapes limpides */}
       <section
-        aria-label="Synthèse de la bibliothèque"
-        className="grid grid-cols-2 lg:grid-cols-4 border-y border-[#E4E0D8] dark:border-[#2A2825] divide-y lg:divide-y-0 lg:divide-x divide-[#E4E0D8] dark:divide-[#2A2825]"
+        aria-label="Comment ça fonctionne"
+        className="grid grid-cols-1 md:grid-cols-3 gap-6 border-y border-[#E2E6E1] dark:border-[#262C28] py-8"
       >
-        <div className="py-6 px-4 lg:pl-0">
-          <p className="text-xs text-[#666058] dark:text-[#A8A29A] mb-1">
-            Ouvrages enregistrés
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-[#1E4D3B] dark:text-[#6FB596]">
+            01. Ajoutez vos aliments
           </p>
-          <p className="font-serif text-3xl font-medium text-[#1A1918] dark:text-[#F3F1ED] tabular-nums">
-            {stats.total}
-          </p>
-        </div>
-
-        <div className="py-6 px-4">
-          <p className="text-xs text-[#666058] dark:text-[#A8A29A] mb-1">
-            Livres lus
-          </p>
-          <p className="font-serif text-3xl font-medium text-[#1A1918] dark:text-[#F3F1ED] tabular-nums">
-            {stats.read}
+          <p className="text-sm text-[#49504B] dark:text-[#B8C1BA] leading-relaxed">
+            Indiquez le produit, la quantité et sa date limite en quelques secondes.
           </p>
         </div>
 
-        <div className="py-6 px-4 lg:pl-6">
-          <p className="text-xs text-[#666058] dark:text-[#A8A29A] mb-1">
-            Pages parcourues
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-[#1E4D3B] dark:text-[#6FB596]">
+            02. Repérez les urgences
           </p>
-          <p className="font-serif text-3xl font-medium text-[#1A1918] dark:text-[#F3F1ED] tabular-nums">
-            {stats.pagesRead.toLocaleString('fr-FR')}
+          <p className="text-sm text-[#49504B] dark:text-[#B8C1BA] leading-relaxed">
+            Vos aliments sont triés automatiquement du plus urgent au plus frais.
           </p>
         </div>
 
-        <div className="py-6 px-4 lg:pl-6">
-          <p className="text-xs text-[#666058] dark:text-[#A8A29A] mb-1">
-            Note moyenne
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-[#1E4D3B] dark:text-[#6FB596]">
+            03. Cuisinez malin
           </p>
-          <p className="font-serif text-3xl font-medium text-[#1A1918] dark:text-[#F3F1ED] tabular-nums">
-            {stats.averageRating !== null
-              ? `${stats.averageRating.toFixed(1)} / 5`
-              : '—'}
+          <p className="text-sm text-[#49504B] dark:text-[#B8C1BA] leading-relaxed">
+            L’appli propose des recettes selon votre stock et ajoute les manquants aux courses.
           </p>
         </div>
       </section>
 
-      {/* Sélection éditoriale */}
-      <section className="space-y-8">
+      {/* Chiffres clés */}
+      <section
+        aria-label="Indicateurs anti-gaspi"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-8"
+      >
+        <div>
+          <p className="text-xs text-[#5F6661] dark:text-[#9FA8A1] mb-1">
+            Aliments suivis
+          </p>
+          <p className="font-serif text-3xl font-medium tabular-nums">
+            {stats.totalItems}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs text-[#5F6661] dark:text-[#9FA8A1] mb-1">
+            À consommer vite (≤ 2 j)
+          </p>
+          <p className="font-serif text-3xl font-medium text-[#A04914] dark:text-[#F3A873] tabular-nums">
+            {stats.urgentCount + stats.expiredCount}
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs text-[#5F6661] dark:text-[#9FA8A1] mb-1">
+            Taux anti-gaspi
+          </p>
+          <p className="font-serif text-3xl font-medium text-[#1E4D3B] dark:text-[#6FB596] tabular-nums">
+            {stats.antiWasteRate} %
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs text-[#5F6661] dark:text-[#9FA8A1] mb-1">
+            Économies estimées
+          </p>
+          <p className="font-serif text-3xl font-medium tabular-nums">
+            {stats.savedEur.toFixed(2)} €
+          </p>
+        </div>
+      </section>
+
+      {/* Aliments prioritaires */}
+      <section className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <p className="text-xs text-[#666058] dark:text-[#A8A29A] mb-1.5">
-              Sélection de la bibliothèque
+            <p className="text-xs text-[#5F6661] dark:text-[#9FA8A1] mb-1">
+              Priorité de la semaine
             </p>
-            <h2 className="font-serif text-3xl font-medium text-[#1A1918] dark:text-[#F3F1ED]">
-              Ouvrages à retrouver
+            <h2 className="font-serif text-3xl font-medium">
+              À consommer en premier
             </h2>
           </div>
           <Link
-            to="/catalogue"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1E3A5F] dark:text-[#6B9BD2] hover:underline whitespace-nowrap"
+            to="/frigo"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1E4D3B] dark:text-[#6FB596] hover:underline whitespace-nowrap"
           >
-            <span>Voir tout le catalogue</span>
+            <span>Tout voir</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {[1, 2, 3, 4].map((item) => (
-              <div key={item} className="space-y-3 animate-pulse">
-                <div className="aspect-[3/4] w-full rounded-sm bg-[#EAE6DE] dark:bg-[#23211E]" />
-                <div className="h-3 w-20 bg-[#EAE6DE] dark:bg-[#23211E] rounded" />
-                <div className="h-5 w-3/4 bg-[#EAE6DE] dark:bg-[#23211E] rounded" />
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-48 rounded-md bg-[#EAECE9] dark:bg-[#1F2521] animate-pulse" />
             ))}
           </div>
         ) : error ? (
           <EmptyState
             title="Chargement impossible"
             description={error}
-            action={
-              <button
-                type="button"
-                onClick={() => void refreshBooks()}
-                className="px-5 py-2.5 text-sm font-medium rounded-md bg-[#1E3A5F] text-white cursor-pointer"
-              >
-                Réessayer
-              </button>
-            }
+            action={<Button onClick={() => void refreshState()}>Réessayer</Button>}
           />
-        ) : featuredBooks.length === 0 ? (
+        ) : urgentItems.length === 0 ? (
           <EmptyState
-            title="Votre bibliothèque est encore vide"
-            description="Ajoutez un premier ouvrage pour commencer votre collection personnelle."
+            title="Votre frigo est vide"
+            description="Ajoutez vos premiers aliments pour suivre leurs dates limites."
             action={
-              <Link
-                to="/ajouter"
-                className="px-5 py-2.5 text-sm font-medium rounded-md bg-[#1E3A5F] text-white"
-              >
-                Ajouter un livre
+              <Link to="/ajouter">
+                <Button variant="primary">Ajouter un aliment</Button>
               </Link>
             }
           />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {featuredBooks.map((book) => (
-              <BookCard
-                key={book.id}
-                book={book}
-                isFavorite={isFavorite(book.id)}
-                onToggleFavorite={toggleFavorite}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {urgentItems.map((item) => (
+              <FridgeItemCard
+                key={item.id}
+                item={item}
+                compact
+                onConsume={(id) => void resolveItem(id, 'saved')}
+                onWaste={(id) => void resolveItem(id, 'wasted')}
+                onRequestDelete={setItemToDelete}
               />
             ))}
           </div>
         )}
       </section>
+
+      {/* Idées recettes selon le frigo */}
+      {topRecipes.length > 0 && (
+        <section className="space-y-6 pt-8 border-t border-[#E2E6E1] dark:border-[#262C28]">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p className="text-xs text-[#5F6661] dark:text-[#9FA8A1] mb-1">
+                Calculé selon votre stock actuel
+              </p>
+              <h2 className="font-serif text-3xl font-medium">
+                Recettes qui sauvent votre frigo
+              </h2>
+            </div>
+            <Link
+              to="/recettes"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1E4D3B] dark:text-[#6FB596] hover:underline whitespace-nowrap"
+            >
+              <span>Toutes les recettes</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {topRecipes.map((match) => (
+              <RecipeCard key={match.recipe.id} match={match} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <Modal
+        isOpen={Boolean(itemToDelete)}
+        title="Retirer cet aliment ?"
+        onClose={() => setItemToDelete(null)}
+      >
+        <p className="text-sm text-[#49504B] dark:text-[#B8C1BA] leading-relaxed mb-6">
+          Voulez-vous vraiment supprimer <strong>{itemToDelete?.name}</strong> de votre
+          inventaire sans l’ajouter au bilan ?
+        </p>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onClick={() => setItemToDelete(null)}>
+            Annuler
+          </Button>
+          <Button variant="danger" onClick={() => void handleConfirmDelete()}>
+            Supprimer
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

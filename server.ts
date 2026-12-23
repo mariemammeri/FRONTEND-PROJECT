@@ -7,348 +7,660 @@ import { createServer as createViteServer } from 'vite';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-type BookStatus = 'to-read' | 'reading' | 'read';
-type CoverTone = 'lapis' | 'slate' | 'forest' | 'plum';
+type FoodCategory =
+  | 'Légumes'
+  | 'Fruits'
+  | 'Produits laitiers'
+  | 'Protéines'
+  | 'Épicerie'
+  | 'Restes';
+type StorageZone = 'Réfrigérateur' | 'Congélateur' | 'Placard';
+type FoodUnit = 'g' | 'pièce(s)' | 'mL' | 'L' | 'boîte(s)';
+type ImpactAction = 'saved' | 'cooked' | 'wasted';
 
-interface BookRecord {
+interface FridgeItem {
   id: string;
-  title: string;
-  author: string;
-  genre: string;
-  year: number;
-  pages: number;
-  status: BookStatus;
-  rating: number | null;
-  summary: string;
-  notes: string;
-  coverUrl: string;
-  coverTone: CoverTone;
+  name: string;
+  category: FoodCategory;
+  zone: StorageZone;
+  quantity: number;
+  unit: FoodUnit;
+  expiryDate: string;
+  estimatedPrice: number;
+  note: string;
   addedAt: string;
 }
 
+interface Recipe {
+  id: string;
+  title: string;
+  description: string;
+  prepMinutes: number;
+  servings: number;
+  difficulty: 'Facile' | 'Moyen';
+  vegetarian: boolean;
+  ingredients: string[];
+  steps: string[];
+  imageUrl: string;
+  tone: 'forest' | 'slate' | 'amber' | 'sage';
+}
+
+interface ShoppingItem {
+  id: string;
+  name: string;
+  quantity: string;
+  checked: boolean;
+  addedFrom?: string;
+}
+
+interface ImpactLogEntry {
+  id: string;
+  date: string;
+  action: ImpactAction;
+  label: string;
+  valueEur: number;
+}
+
+interface DbState {
+  items: FridgeItem[];
+  recipes: Recipe[];
+  shoppingList: ShoppingItem[];
+  impactLog: ImpactLogEntry[];
+}
+
 const DATA_DIR = path.resolve(__dirname, 'data');
-const DATA_FILE = path.join(DATA_DIR, 'books.json');
+const DATA_FILE = path.join(DATA_DIR, 'frigozero.json');
 
-const SEED_BOOKS: BookRecord[] = [
-  {
-    id: 'bk-etranger',
-    title: "L'Étranger",
-    author: 'Albert Camus',
-    genre: 'Classique',
-    year: 1942,
-    pages: 184,
-    status: 'read',
-    rating: 5,
-    summary:
-      "Meursault apprend la mort de sa mère sans manifester d'émotion attendue. Sur une plage écrasée de soleil, un geste absurde scelle son destin face à une société qui juge autant son indifférence que son acte.",
-    notes:
-      "Écriture blanche saisissante. Les premières lignes et le face-à-face final avec l'aumônier restent inoubliables.",
-    coverUrl: '/src/assets/images/cover_coastal_minimal_1798056999527.jpg',
-    coverTone: 'lapis',
-    addedAt: '2026-01-12',
-  },
-  {
-    id: 'bk-petit-prince',
-    title: 'Le Petit Prince',
-    author: 'Antoine de Saint-Exupéry',
-    genre: 'Poésie',
-    year: 1943,
-    pages: 96,
-    status: 'read',
-    rating: 5,
-    summary:
-      "Un aviateur en panne dans le désert rencontre un jeune garçon venu d'un astéroïde lointain. De planète en planète, son récit explore avec douceur l'amitié, la responsabilité et le regard que l'on porte sur l'essentiel.",
-    notes:
-      "Relu chaque hiver. Un livre court dont la simplicité apparente cache une vraie profondeur philosophique.",
-    coverUrl: '/src/assets/images/cover_starry_dune_1798057001022.jpg',
-    coverTone: 'lapis',
-    addedAt: '2026-01-24',
-  },
-  {
-    id: 'bk-villes-invisibles',
-    title: 'Les Villes invisibles',
-    author: 'Italo Calvino',
-    genre: 'Roman',
-    year: 1972,
-    pages: 200,
-    status: 'reading',
-    rating: 4,
-    summary:
-      "Marco Polo décrit à l'empereur Kublai Khan cinquante-cinq cités imaginaires où s'entremêlent mémoire, désir, signes et reflets. Chaque description est un poème architectural miniature.",
-    notes:
-      "À lire lentement, une ou deux villes par soir pour savourer la construction mathématique et poétique.",
-    coverUrl: '/src/assets/images/cover_modern_arches_1798056999746.jpg',
-    coverTone: 'slate',
-    addedAt: '2026-02-08',
-  },
-  {
-    id: 'bk-mediterranee',
-    title: "Noces, suivi de L'Été",
-    author: 'Albert Camus',
-    genre: 'Essai',
-    year: 1939,
-    pages: 192,
-    status: 'read',
-    rating: 4,
-    summary:
-      "Recueil d'essais lumineux consacrés aux paysages de la Méditerranée, à la lumière de Tipasa et à l'accord profond entre le corps humain, la mer et le silence des ruines.",
-    notes:
-      "Un véritable bol d'air et de clarté. Parfait en parallèle d'une lecture plus sombre.",
-    coverUrl: '/src/assets/images/cover_botanical_ink_1798056998933.jpg',
-    coverTone: 'forest',
-    addedAt: '2026-02-19',
-  },
-  {
-    id: 'bk-dune',
-    title: 'Dune',
-    author: 'Frank Herbert',
-    genre: 'Science-fiction',
-    year: 1965,
-    pages: 688,
-    status: 'to-read',
-    rating: null,
-    summary:
-      "Sur la planète désertique Arrakis, unique source de l'Épice indispensable aux voyages spatiaux, la maison Atréides se retrouve prise au piège d'intrigues politiques, écologiques et religieuses.",
-    notes: "Prévu pour les vacances d'été. Édition poche annotée.",
-    coverUrl: '',
-    coverTone: 'slate',
-    addedAt: '2026-03-01',
-  },
-  {
-    id: 'bk-samarcande',
-    title: 'Samarcande',
-    author: 'Amin Maalouf',
-    genre: 'Histoire',
-    year: 1988,
-    pages: 384,
-    status: 'read',
-    rating: 5,
-    summary:
-      "À travers le destin du manuscrit des Rubaiyat d'Omar Khayyam, ce roman traverse les siècles entre la Perse médiévale et la quête moderne d'un voyageur américain passionné par la poésie.",
-    notes:
-      "Magnifique fresco historique, érudite mais toujours fluide et passionnante.",
-    coverUrl: '',
-    coverTone: 'lapis',
-    addedAt: '2026-03-05',
-  },
-  {
-    id: 'bk-memoires-hadrien',
-    title: "Mémoires d'Hadrien",
-    author: 'Marguerite Yourcenar',
-    genre: 'Biographie',
-    year: 1951,
-    pages: 368,
-    status: 'to-read',
-    rating: null,
-    summary:
-      "Sous la forme d'une longue lettre adressée au futur empereur Marc Aurèle, Hadrien médite sur le pouvoir, l'art, la paix et la fragilité des civilisations au crépuscule de sa vie.",
-    notes: "Recommandé pour la qualité exceptionnelle de la langue française.",
-    coverUrl: '',
-    coverTone: 'plum',
-    addedAt: '2026-03-11',
-  },
-  {
-    id: 'bk-mythe-sisyphe',
-    title: 'Le Mythe de Sisyphe',
-    author: 'Albert Camus',
-    genre: 'Philosophie',
-    year: 1942,
-    pages: 187,
-    status: 'reading',
-    rating: null,
-    summary:
-      "Essai philosophique central sur la notion d'absurde : comment vivre pleinement et lucidement dans un monde dépourvu de sens prédéfini ? La figure de Sisyphe incarne la révolte et la persévérance.",
-    notes: "Lecture exigeante mais structurante. Je prends des notes en marge.",
-    coverUrl: '',
-    coverTone: 'forest',
-    addedAt: '2026-03-16',
-  },
-];
+function daysFromToday(offset: number): string {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + offset);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
-const VALID_STATUSES: BookStatus[] = ['to-read', 'reading', 'read'];
-const VALID_TONES: CoverTone[] = ['lapis', 'slate', 'forest', 'plum'];
+function normalize(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
 
-function ensureDataFile(): BookRecord[] {
+function matchesIngredient(ingredient: string, itemName: string): boolean {
+  const ing = normalize(ingredient).replace(/s\b/g, '');
+  const name = normalize(itemName).replace(/s\b/g, '');
+  return Boolean(ing && name && (name.includes(ing) || ing.includes(name)));
+}
+
+function buildSeedState(): DbState {
+  return {
+    items: [
+      {
+        id: 'it-epinards',
+        name: 'Épinards frais',
+        category: 'Légumes',
+        zone: 'Réfrigérateur',
+        quantity: 200,
+        unit: 'g',
+        expiryDate: daysFromToday(0),
+        estimatedPrice: 2.8,
+        note: 'Sachet ouvert hier, parfait en omelette.',
+        addedAt: daysFromToday(-4),
+      },
+      {
+        id: 'it-tomates-cerises',
+        name: 'Tomates cerises',
+        category: 'Légumes',
+        zone: 'Réfrigérateur',
+        quantity: 250,
+        unit: 'g',
+        expiryDate: daysFromToday(1),
+        estimatedPrice: 2.6,
+        note: 'Très mûres, à rôtir ou en salade.',
+        addedAt: daysFromToday(-5),
+      },
+      {
+        id: 'it-courgettes',
+        name: 'Courgettes',
+        category: 'Légumes',
+        zone: 'Réfrigérateur',
+        quantity: 2,
+        unit: 'pièce(s)',
+        expiryDate: daysFromToday(2),
+        estimatedPrice: 2.1,
+        note: 'Idéales en poêlée méditerranéenne.',
+        addedAt: daysFromToday(-3),
+      },
+      {
+        id: 'it-fromage-chevre',
+        name: 'Fromage de chèvre frais',
+        category: 'Produits laitiers',
+        zone: 'Réfrigérateur',
+        quantity: 150,
+        unit: 'g',
+        expiryDate: daysFromToday(2),
+        estimatedPrice: 3.2,
+        note: 'Entamé, à finir rapidement.',
+        addedAt: daysFromToday(-6),
+      },
+      {
+        id: 'it-oeufs',
+        name: 'Œufs frais',
+        category: 'Protéines',
+        zone: 'Réfrigérateur',
+        quantity: 6,
+        unit: 'pièce(s)',
+        expiryDate: daysFromToday(4),
+        estimatedPrice: 2.4,
+        note: 'Plein air.',
+        addedAt: daysFromToday(-5),
+      },
+      {
+        id: 'it-carottes',
+        name: 'Carottes',
+        category: 'Légumes',
+        zone: 'Réfrigérateur',
+        quantity: 500,
+        unit: 'g',
+        expiryDate: daysFromToday(5),
+        estimatedPrice: 1.9,
+        note: 'Pour un velouté ou des bâtonnets.',
+        addedAt: daysFromToday(-2),
+      },
+      {
+        id: 'it-creme',
+        name: 'Crème fraîche',
+        category: 'Produits laitiers',
+        zone: 'Réfrigérateur',
+        quantity: 200,
+        unit: 'mL',
+        expiryDate: daysFromToday(3),
+        estimatedPrice: 1.7,
+        note: 'Pot presque plein.',
+        addedAt: daysFromToday(-4),
+      },
+      {
+        id: 'it-pommes',
+        name: 'Pommes vertes',
+        category: 'Fruits',
+        zone: 'Réfrigérateur',
+        quantity: 3,
+        unit: 'pièce(s)',
+        expiryDate: daysFromToday(8),
+        estimatedPrice: 2.5,
+        note: 'Bien croquantes.',
+        addedAt: daysFromToday(-2),
+      },
+      {
+        id: 'it-pois-chiches',
+        name: 'Pois chiches',
+        category: 'Épicerie',
+        zone: 'Placard',
+        quantity: 1,
+        unit: 'boîte(s)',
+        expiryDate: daysFromToday(180),
+        estimatedPrice: 1.3,
+        note: 'Conserve 400 g.',
+        addedAt: daysFromToday(-12),
+      },
+      {
+        id: 'it-pates',
+        name: 'Pâtes complètes',
+        category: 'Épicerie',
+        zone: 'Placard',
+        quantity: 500,
+        unit: 'g',
+        expiryDate: daysFromToday(240),
+        estimatedPrice: 1.8,
+        note: 'Penne.',
+        addedAt: daysFromToday(-15),
+      },
+    ],
+    recipes: [
+      {
+        id: 'rc-omelette-herbes',
+        title: 'Omelette aux épinards et tomates rôties',
+        description:
+          'Une omelette moelleuse idéale pour sauver des épinards frais et des tomates cerises en moins de 15 minutes.',
+        prepMinutes: 15,
+        servings: 2,
+        difficulty: 'Facile',
+        vegetarian: true,
+        ingredients: ['Œufs', 'Épinards', 'Tomates cerises', 'Fromage de chèvre'],
+        steps: [
+          'Faites revenir les tomates cerises coupées en deux dans une poêle chaude avec un filet d’huile d’olive.',
+          'Ajoutez les épinards lavés et laissez-les tomber 2 minutes.',
+          'Battez les œufs, versez-les dans la poêle et parsemez de fromage de chèvre émietté.',
+          'Laissez cuire à feu doux jusqu’à obtenir une texture baveuse, puis repliez et servez.',
+        ],
+        imageUrl: '/src/assets/images/recipe_omelette_herbes_1798060583715.jpg',
+        tone: 'forest',
+      },
+      {
+        id: 'rc-poelee-legumes',
+        title: 'Poêlée de courgettes, tomates et pois chiches',
+        description:
+          'Un plat complet, parfumé aux herbes, parfait pour vider le bac à légumes sans rien gaspiller.',
+        prepMinutes: 25,
+        servings: 3,
+        difficulty: 'Facile',
+        vegetarian: true,
+        ingredients: ['Courgettes', 'Tomates cerises', 'Pois chiches', 'Oignon'],
+        steps: [
+          'Coupez les courgettes en demi-lunes et émincez l’oignon.',
+          'Faites dorer les légumes 10 minutes à feu vif avec de l’huile d’olive.',
+          'Ajoutez les pois chiches égouttés et les tomates cerises, poursuivez la cuisson 8 minutes.',
+          'Assaisonnez avec du sel, du poivre et des herbes fraîches avant de servir.',
+        ],
+        imageUrl: '/src/assets/images/recipe_poelee_legumes_1798060583994.jpg',
+        tone: 'sage',
+      },
+      {
+        id: 'rc-soupe-carottes',
+        title: 'Velouté de carottes crémeux',
+        description:
+          'Douce et réconfortante, cette soupe utilise facilement des carottes fatiguées et un fond de crème fraîche.',
+        prepMinutes: 30,
+        servings: 4,
+        difficulty: 'Facile',
+        vegetarian: true,
+        ingredients: ['Carottes', 'Crème fraîche', 'Oignon'],
+        steps: [
+          'Épluchez et coupez les carottes en rondelles.',
+          'Faites revenir l’oignon émincé dans une casserole, ajoutez les carottes et couvrez d’eau.',
+          'Laissez mijoter 20 minutes jusqu’à ce que les carottes soient tendres.',
+          'Mixez finement avec une cuillère de crème fraîche et servez chaud.',
+        ],
+        imageUrl: '/src/assets/images/recipe_soupe_carottes_1798060584384.jpg',
+        tone: 'amber',
+      },
+      {
+        id: 'rc-salade-pommes',
+        title: 'Salade croquante pomme, chèvre et épinards',
+        description:
+          'Fraîche et équilibrée pour assembler en 10 minutes des jeunes pousses, une pomme et du fromage entamé.',
+        prepMinutes: 10,
+        servings: 2,
+        difficulty: 'Facile',
+        vegetarian: true,
+        ingredients: ['Pommes', 'Épinards', 'Fromage de chèvre', 'Noix'],
+        steps: [
+          'Rincez et essorez les jeunes pousses d’épinards.',
+          'Coupez les pommes en fines lamelles.',
+          'Disposez dans deux assiettes avec le fromage de chèvre émietté et les noix concassées.',
+          'Assaisonnez d’huile d’olive, de vinaigre et de poivre.',
+        ],
+        imageUrl: '/src/assets/images/recipe_salade_pommes_1798060585027.jpg',
+        tone: 'forest',
+      },
+      {
+        id: 'rc-pates-courgettes',
+        title: 'Pâtes crémeuses aux courgettes et chèvre',
+        description:
+          'Un dîner express qui associe les pâtes du placard avec des courgettes et du fromage à consommer rapidement.',
+        prepMinutes: 20,
+        servings: 2,
+        difficulty: 'Facile',
+        vegetarian: true,
+        ingredients: ['Pâtes', 'Courgettes', 'Crème fraîche', 'Fromage de chèvre'],
+        steps: [
+          'Faites cuire les pâtes selon les indications du paquet.',
+          'Pendant ce temps, poêlez les courgettes râpées ou en petits dés pendant 8 minutes.',
+          'Ajoutez la crème fraîche et le fromage de chèvre, mélangez pour créer la sauce.',
+          'Incorporez les pâtes égouttées avec un peu d’eau de cuisson et servez immédiatement.',
+        ],
+        imageUrl: '',
+        tone: 'slate',
+      },
+      {
+        id: 'rc-shakshuka-rapide',
+        title: 'Œufs mijotés aux tomates et épinards',
+        description:
+          'Inspiré de la shakshuka, parfait pour un dîner unique directement dans la poêle.',
+        prepMinutes: 20,
+        servings: 2,
+        difficulty: 'Facile',
+        vegetarian: true,
+        ingredients: ['Œufs', 'Tomates cerises', 'Épinards', 'Ail'],
+        steps: [
+          'Faites revenir l’ail et les tomates cerises coupées jusqu’à obtenir une sauce épaisse.',
+          'Ajoutez les épinards et laissez réduire 2 minutes.',
+          'Creusez des petits puits et cassez les œufs dedans.',
+          'Couvrez et laissez cuire 5 minutes jusqu’à ce que le blanc soit pris.',
+        ],
+        imageUrl: '',
+        tone: 'amber',
+      },
+    ],
+    shoppingList: [
+      { id: 'sh-1', name: 'Oignon rouge', quantity: '2 pièces', checked: false, addedFrom: 'Poêlée de légumes' },
+      { id: 'sh-2', name: 'Noix décortiquées', quantity: '100 g', checked: false, addedFrom: 'Salade pomme & chèvre' },
+      { id: 'sh-3', name: 'Pain au levain', quantity: '1 miche', checked: true },
+    ],
+    impactLog: [
+      {
+        id: 'log-1',
+        date: daysFromToday(-1),
+        action: 'cooked',
+        label: 'Omelette aux fines herbes',
+        valueEur: 5.4,
+      },
+      {
+        id: 'log-2',
+        date: daysFromToday(-3),
+        action: 'saved',
+        label: 'Yaourts nature (lot de 4)',
+        valueEur: 2.3,
+      },
+      {
+        id: 'log-3',
+        date: daysFromToday(-5),
+        action: 'saved',
+        label: 'Pain complet tranché',
+        valueEur: 1.9,
+      },
+      {
+        id: 'log-4',
+        date: daysFromToday(-6),
+        action: 'wasted',
+        label: 'Coriandre fraîche oubliée',
+        valueEur: 1.2,
+      },
+    ],
+  };
+}
+
+function ensureDataFile(): DbState {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     if (!fs.existsSync(DATA_FILE)) {
-      fs.writeFileSync(DATA_FILE, JSON.stringify(SEED_BOOKS, null, 2), 'utf-8');
-      return [...SEED_BOOKS];
+      const seed = buildSeedState();
+      fs.writeFileSync(DATA_FILE, JSON.stringify(seed, null, 2), 'utf-8');
+      return seed;
     }
     const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [...SEED_BOOKS];
+    const parsed = JSON.parse(raw) as Partial<DbState>;
+    if (!Array.isArray(parsed.items) || !Array.isArray(parsed.recipes)) {
+      return buildSeedState();
     }
-    return parsed as BookRecord[];
+    return {
+      items: parsed.items,
+      recipes: parsed.recipes,
+      shoppingList: Array.isArray(parsed.shoppingList) ? parsed.shoppingList : [],
+      impactLog: Array.isArray(parsed.impactLog) ? parsed.impactLog : [],
+    };
   } catch {
-    return [...SEED_BOOKS];
+    return buildSeedState();
   }
 }
 
-function saveBooks(books: BookRecord[]): void {
+function saveState(state: DbState): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
-  fs.writeFileSync(DATA_FILE, JSON.stringify(books, null, 2), 'utf-8');
+  fs.writeFileSync(DATA_FILE, JSON.stringify(state, null, 2), 'utf-8');
 }
 
-function isSafeCoverUrl(url: string): boolean {
-  if (!url) return true;
-  if (url.startsWith('/src/assets/')) return true;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
+const VALID_CATEGORIES: FoodCategory[] = [
+  'Légumes',
+  'Fruits',
+  'Produits laitiers',
+  'Protéines',
+  'Épicerie',
+  'Restes',
+];
+const VALID_ZONES: StorageZone[] = ['Réfrigérateur', 'Congélateur', 'Placard'];
+const VALID_UNITS: FoodUnit[] = ['g', 'pièce(s)', 'mL', 'L', 'boîte(s)'];
 
-function validateBookPayload(body: Record<string, unknown>): {
+function validateItem(body: Record<string, unknown>): {
   errors: Record<string, string>;
-  data?: Omit<BookRecord, 'id' | 'addedAt'>;
+  data?: Omit<FridgeItem, 'id' | 'addedAt'>;
 } {
   const errors: Record<string, string> = {};
-  const maxYear = new Date().getFullYear() + 1;
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const category = VALID_CATEGORIES.includes(body.category as FoodCategory)
+    ? (body.category as FoodCategory)
+    : 'Légumes';
+  const zone = VALID_ZONES.includes(body.zone as StorageZone)
+    ? (body.zone as StorageZone)
+    : 'Réfrigérateur';
+  const unit = VALID_UNITS.includes(body.unit as FoodUnit)
+    ? (body.unit as FoodUnit)
+    : 'pièce(s)';
+  const quantity = Number(body.quantity);
+  const estimatedPrice = Number(body.estimatedPrice);
+  const expiryDate = typeof body.expiryDate === 'string' ? body.expiryDate.trim() : '';
+  const note = typeof body.note === 'string' ? body.note.trim().slice(0, 240) : '';
 
-  const title = typeof body.title === 'string' ? body.title.trim() : '';
-  const author = typeof body.author === 'string' ? body.author.trim() : '';
-  const genre = typeof body.genre === 'string' ? body.genre.trim() : '';
-  const summary = typeof body.summary === 'string' ? body.summary.trim() : '';
-  const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
-  const coverUrl = typeof body.coverUrl === 'string' ? body.coverUrl.trim() : '';
-  const status = typeof body.status === 'string' ? (body.status as BookStatus) : 'to-read';
-  const coverTone =
-    typeof body.coverTone === 'string' && VALID_TONES.includes(body.coverTone as CoverTone)
-      ? (body.coverTone as CoverTone)
-      : 'lapis';
-
-  const year = Number(body.year);
-  const pages = Number(body.pages);
-  const rawRating = body.rating === null || body.rating === '' || body.rating === undefined ? null : Number(body.rating);
-
-  if (title.length < 2) errors.title = 'Le titre doit contenir au moins 2 caractères.';
-  if (author.length < 2) errors.author = "Le nom de l'auteur doit contenir au moins 2 caractères.";
-  if (!genre) errors.genre = 'Veuillez sélectionner un genre.';
-  if (!Number.isInteger(year) || year < 1450 || year > maxYear) {
-    errors.year = `L'année doit être un nombre entier entre 1450 et ${maxYear}.`;
+  if (name.length < 2) errors.name = 'Le nom de l’aliment doit contenir au moins 2 caractères.';
+  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 10000) {
+    errors.quantity = 'Indiquez une quantité strictement positive.';
   }
-  if (!Number.isInteger(pages) || pages < 10 || pages > 5000) {
-    errors.pages = 'Le nombre de pages doit être compris entre 10 et 5000.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
+    errors.expiryDate = 'Veuillez choisir une date de péremption valide.';
   }
-  if (!VALID_STATUSES.includes(status)) {
-    errors.status = 'Statut de lecture invalide.';
-  }
-  if (summary.length < 20) {
-    errors.summary = 'Le résumé doit contenir au moins 20 caractères.';
-  }
-  if (rawRating !== null && (!Number.isFinite(rawRating) || rawRating < 1 || rawRating > 5)) {
-    errors.rating = 'La note doit être comprise entre 1 et 5.';
-  }
-  if (!isSafeCoverUrl(coverUrl)) {
-    errors.coverUrl = "L'URL de couverture doit commencer par https:// ou http://.";
+  if (!Number.isFinite(estimatedPrice) || estimatedPrice < 0 || estimatedPrice > 500) {
+    errors.estimatedPrice = 'Indiquez un prix estimé entre 0 et 500 €.';
   }
 
-  if (Object.keys(errors).length > 0) {
-    return { errors };
-  }
+  if (Object.keys(errors).length > 0) return { errors };
 
   return {
     errors,
     data: {
-      title,
-      author,
-      genre,
-      year,
-      pages,
-      status,
-      rating: rawRating === null ? null : Math.round(rawRating),
-      summary,
-      notes,
-      coverUrl,
-      coverTone,
+      name,
+      category,
+      zone,
+      quantity: Math.round(quantity * 100) / 100,
+      unit,
+      expiryDate,
+      estimatedPrice: Math.round(estimatedPrice * 100) / 100,
+      note,
     },
   };
 }
 
-let booksStore: BookRecord[] = ensureDataFile();
+let db: DbState = ensureDataFile();
 
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
-  // REST API endpoints
-  app.get('/api/books', (_req: Request, res: Response) => {
-    res.json(booksStore);
+  // Lecture globale de l'état
+  app.get('/api/state', (_req: Request, res: Response) => {
+    res.json(db);
   });
 
-  app.get('/api/books/:id', (req: Request, res: Response) => {
-    const book = booksStore.find((item) => item.id === req.params.id);
-    if (!book) {
-      res.status(404).json({ message: 'Livre introuvable.' });
-      return;
-    }
-    res.json(book);
+  // CRUD Aliments
+  app.get('/api/items', (_req: Request, res: Response) => {
+    res.json(db.items);
   });
 
-  app.post('/api/books', (req: Request, res: Response) => {
-    const { errors, data } = validateBookPayload((req.body ?? {}) as Record<string, unknown>);
+  app.post('/api/items', (req: Request, res: Response) => {
+    const { errors, data } = validateItem((req.body ?? {}) as Record<string, unknown>);
     if (!data) {
       res.status(400).json({ message: 'Données invalides.', errors });
       return;
     }
-
-    const newBook: BookRecord = {
-      id: `bk-${Date.now().toString(36)}`,
+    const created: FridgeItem = {
+      id: `it-${Date.now().toString(36)}`,
       ...data,
-      addedAt: new Date().toISOString().slice(0, 10),
+      addedAt: daysFromToday(0),
     };
-
-    booksStore = [newBook, ...booksStore];
-    saveBooks(booksStore);
-    res.status(201).json(newBook);
+    db = { ...db, items: [created, ...db.items] };
+    saveState(db);
+    res.status(201).json(created);
   });
 
-  app.put('/api/books/:id', (req: Request, res: Response) => {
-    const index = booksStore.findIndex((item) => item.id === req.params.id);
+  app.put('/api/items/:id', (req: Request, res: Response) => {
+    const index = db.items.findIndex((it) => it.id === req.params.id);
     if (index === -1) {
-      res.status(404).json({ message: 'Livre introuvable.' });
+      res.status(404).json({ message: 'Aliment introuvable.' });
       return;
     }
-
-    const existing = booksStore[index];
-    const mergedPayload = { ...existing, ...(req.body ?? {}) } as Record<string, unknown>;
-    const { errors, data } = validateBookPayload(mergedPayload);
+    const existing = db.items[index];
+    const merged = { ...existing, ...(req.body ?? {}) } as Record<string, unknown>;
+    const { errors, data } = validateItem(merged);
     if (!data) {
       res.status(400).json({ message: 'Données invalides.', errors });
       return;
     }
-
-    const updatedBook: BookRecord = {
-      ...existing,
-      ...data,
-    };
-
-    booksStore[index] = updatedBook;
-    saveBooks(booksStore);
-    res.json(updatedBook);
+    const updated: FridgeItem = { ...existing, ...data };
+    const nextItems = [...db.items];
+    nextItems[index] = updated;
+    db = { ...db, items: nextItems };
+    saveState(db);
+    res.json(updated);
   });
 
-  app.delete('/api/books/:id', (req: Request, res: Response) => {
-    const exists = booksStore.some((item) => item.id === req.params.id);
+  app.delete('/api/items/:id', (req: Request, res: Response) => {
+    const exists = db.items.some((it) => it.id === req.params.id);
     if (!exists) {
-      res.status(404).json({ message: 'Livre introuvable.' });
+      res.status(404).json({ message: 'Aliment introuvable.' });
       return;
     }
-
-    booksStore = booksStore.filter((item) => item.id !== req.params.id);
-    saveBooks(booksStore);
+    db = { ...db, items: db.items.filter((it) => it.id !== req.params.id) };
+    saveState(db);
     res.status(204).send();
   });
 
-  // Mount Vite middleware in development, static dist files in production
+  // Marquer un aliment comme consommé (sauvé) ou jeté
+  app.post('/api/items/:id/resolve', (req: Request, res: Response) => {
+    const target = db.items.find((it) => it.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ message: 'Aliment introuvable.' });
+      return;
+    }
+    const body = (req.body ?? {}) as { action?: ImpactAction };
+    const action: ImpactAction = body.action === 'wasted' ? 'wasted' : 'saved';
+
+    const logEntry: ImpactLogEntry = {
+      id: `log-${Date.now().toString(36)}`,
+      date: daysFromToday(0),
+      action,
+      label: target.name,
+      valueEur: target.estimatedPrice,
+    };
+
+    db = {
+      ...db,
+      items: db.items.filter((it) => it.id !== target.id),
+      impactLog: [logEntry, ...db.impactLog],
+    };
+    saveState(db);
+    res.json(db);
+  });
+
+  // Cuisiner une recette : retire les ingrédients utilisés du frigo et ajoute un repas sauvé
+  app.post('/api/recipes/:id/cook', (req: Request, res: Response) => {
+    const recipe = db.recipes.find((r) => r.id === req.params.id);
+    if (!recipe) {
+      res.status(404).json({ message: 'Recette introuvable.' });
+      return;
+    }
+
+    const usedIds = new Set<string>();
+    let savedValue = 0;
+
+    recipe.ingredients.forEach((ing) => {
+      const match = db.items.find(
+        (it) => !usedIds.has(it.id) && matchesIngredient(ing, it.name),
+      );
+      if (match) {
+        usedIds.add(match.id);
+        savedValue += match.estimatedPrice;
+      }
+    });
+
+    const logEntry: ImpactLogEntry = {
+      id: `log-${Date.now().toString(36)}`,
+      date: daysFromToday(0),
+      action: 'cooked',
+      label: recipe.title,
+      valueEur: Math.round(savedValue * 100) / 100,
+    };
+
+    db = {
+      ...db,
+      items: db.items.filter((it) => !usedIds.has(it.id)),
+      impactLog: [logEntry, ...db.impactLog],
+    };
+    saveState(db);
+    res.json({
+      state: db,
+      consumedCount: usedIds.size,
+      savedValueEur: logEntry.valueEur,
+    });
+  });
+
+  // Liste de courses CRUD
+  app.post('/api/shopping', (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const quantity = typeof body.quantity === 'string' && body.quantity.trim()
+      ? body.quantity.trim()
+      : '1 unité';
+    const addedFrom = typeof body.addedFrom === 'string' ? body.addedFrom.trim() : undefined;
+
+    if (name.length < 2) {
+      res.status(400).json({ message: 'Indiquez un nom d’article valide.' });
+      return;
+    }
+
+    const created: ShoppingItem = {
+      id: `sh-${Date.now().toString(36)}`,
+      name,
+      quantity,
+      checked: false,
+      addedFrom,
+    };
+    db = { ...db, shoppingList: [created, ...db.shoppingList] };
+    saveState(db);
+    res.status(201).json(created);
+  });
+
+  app.put('/api/shopping/:id', (req: Request, res: Response) => {
+    const index = db.shoppingList.findIndex((s) => s.id === req.params.id);
+    if (index === -1) {
+      res.status(404).json({ message: 'Article introuvable.' });
+      return;
+    }
+    const existing = db.shoppingList[index];
+    const body = (req.body ?? {}) as Partial<ShoppingItem>;
+    const updated: ShoppingItem = {
+      ...existing,
+      checked: typeof body.checked === 'boolean' ? body.checked : existing.checked,
+      name: typeof body.name === 'string' && body.name.trim() ? body.name.trim() : existing.name,
+      quantity:
+        typeof body.quantity === 'string' && body.quantity.trim()
+          ? body.quantity.trim()
+          : existing.quantity,
+    };
+    const nextList = [...db.shoppingList];
+    nextList[index] = updated;
+    db = { ...db, shoppingList: nextList };
+    saveState(db);
+    res.json(updated);
+  });
+
+  app.delete('/api/shopping/:id', (req: Request, res: Response) => {
+    db = { ...db, shoppingList: db.shoppingList.filter((s) => s.id !== req.params.id) };
+    saveState(db);
+    res.status(204).send();
+  });
+
+  app.post('/api/shopping/clear-checked', (_req: Request, res: Response) => {
+    db = { ...db, shoppingList: db.shoppingList.filter((s) => !s.checked) };
+    saveState(db);
+    res.json(db.shoppingList);
+  });
+
+  // Vite middleware en dev, fichiers statiques en prod
   const isProduction = process.env.NODE_ENV === 'production';
   if (!isProduction) {
     const vite = await createViteServer({
@@ -366,7 +678,7 @@ async function startServer() {
 
   const PORT = Number(process.env.PORT) || 3000;
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Serveur Folio démarré sur le port ${PORT}`);
+    console.log(`Serveur FrigoZéro démarré sur le port ${PORT}`);
   });
 }
 

@@ -1,8 +1,8 @@
 import { X } from 'lucide-react';
-import { useLibrary } from '@/src/context/LibraryContext';
+import { useFridge } from '@/src/context/FridgeContext';
 
 export function Toast() {
-  const { toast, dismissToast } = useLibrary();
+  const { toast, dismissToast } = useFridge();
 
   if (!toast) return null;
 
@@ -12,8 +12,8 @@ export function Toast() {
       aria-live="polite"
       className={`fixed bottom-6 right-6 z-50 max-w-sm flex items-center gap-3 px-4 py-3 rounded-md border text-sm transition-opacity duration-200 ${
         toast.tone === 'error'
-          ? 'bg-[#8B2635] text-white border-[#6F1D29]'
-          : 'bg-[#1A1918] text-[#F9F8F6] border-[#2E2C29] dark:bg-[#F3F1ED] dark:text-[#141413] dark:border-[#D4CEC4]'
+          ? 'bg-[#8F2430] text-white border-[#741C26]'
+          : 'bg-[#191C1A] text-[#F8F9F7] border-[#2B312D] dark:bg-[#F1F4F0] dark:text-[#131715] dark:border-[#CFD6CE]'
       }`}
     >
       <span className="leading-snug">{toast.text}</span>

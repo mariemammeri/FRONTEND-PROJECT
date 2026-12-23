@@ -11,13 +11,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#1E3A5F] text-white hover:bg-[#162B47] dark:bg-[#6B9BD2] dark:text-[#141413] dark:hover:bg-[#82AEE0]',
+    'bg-[#1E4D3B] text-white hover:bg-[#163A2C] dark:bg-[#6FB596] dark:text-[#121614] dark:hover:bg-[#82C3A6]',
   secondary:
-    'bg-transparent border border-[#D4CEC4] text-[#1A1918] hover:border-[#1E3A5F] hover:text-[#1E3A5F] dark:border-[#3A3733] dark:text-[#F3F1ED] dark:hover:border-[#6B9BD2] dark:hover:text-[#6B9BD2]',
+    'bg-transparent border border-[#CFD6CE] text-[#191C1A] hover:border-[#1E4D3B] hover:text-[#1E4D3B] dark:border-[#343C36] dark:text-[#F1F4F0] dark:hover:border-[#6FB596] dark:hover:text-[#6FB596]',
   ghost:
-    'bg-transparent text-[#4A453E] hover:bg-[#EFECE6] hover:text-[#1A1918] dark:text-[#C8C2B9] dark:hover:bg-[#23211F] dark:hover:text-[#F3F1ED]',
+    'bg-transparent text-[#49504B] hover:bg-[#ECF0EB] hover:text-[#191C1A] dark:text-[#C1C8C2] dark:hover:bg-[#222824] dark:hover:text-[#F1F4F0]',
   danger:
-    'bg-[#8B2635] text-white hover:bg-[#6F1D29] dark:bg-[#C24A5B] dark:text-white dark:hover:bg-[#A63A4A]',
+    'bg-[#8F2430] text-white hover:bg-[#741C26] dark:bg-[#C74A59] dark:text-white dark:hover:bg-[#AC3B49]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -26,9 +26,6 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   lg: 'px-6 py-3 text-sm',
 };
 
-/**
- * Composant bouton réutilisable paramétrable via les props (variant, size, children).
- */
 export function Button({
   variant = 'primary',
   size = 'md',
